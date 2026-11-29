@@ -151,6 +151,8 @@ class TestReaderContract:
         with pytest.raises(RuntimeError):
             next(reader)
         with pytest.raises(RuntimeError):
+            reader.skip()
+        with pytest.raises(RuntimeError):
             reader.read_range(0, 10)
 
     def test_missing_file(self, backend: AudioBackend) -> None:

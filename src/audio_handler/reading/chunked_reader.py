@@ -169,7 +169,10 @@ class ChunkedAudioReader[BlockT](ABC):
         ------
         StopIteration
             If no block is left.
+        RuntimeError
+            If the reader has been released.
         """
+        self._require_open()
         self._advance()
 
     def reset(self) -> None:
