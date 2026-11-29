@@ -11,6 +11,7 @@ exactly which samples a reader returned. Reader tests run against both backends.
 |-----------|-------------|
 | [conftest.py](conftest.py) | Sample audio fixture, backend parametrization and helpers |
 | [test_reader_contract.py](test_reader_contract.py) | `AudioReader` behavior for both backends |
+| [test_reader_factory.py](test_reader_factory.py) | `AudioReaderFactory` block types per backend |
 | [test_read_parameters.py](test_read_parameters.py) | `AudioReadParameters` validation and block selection |
 | [test_compressed_seeking.py](test_compressed_seeking.py) | Exact positioning on MP3, OGG and AAC under any access order |
 | [test_stream_shorter_than_reported.py](test_stream_shorter_than_reported.py) | Iteration and range reads when a stream ends before its reported length |

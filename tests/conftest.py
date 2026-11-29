@@ -85,7 +85,7 @@ def backend(request: pytest.FixtureRequest) -> AudioBackend:
     return selected_backend
 
 
-def build_factory(backend: AudioBackend) -> AudioReaderFactory:
+def build_factory(backend: AudioBackend) -> AudioReaderFactory[AudioBlock]:
     """
     Build a factory with default options.
 
@@ -96,7 +96,7 @@ def build_factory(backend: AudioBackend) -> AudioReaderFactory:
 
     Returns
     -------
-    AudioReaderFactory
+    AudioReaderFactory[AudioBlock]
         Configured factory.
     """
     return AudioReaderFactory(backend=backend)
