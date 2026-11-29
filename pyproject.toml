@@ -1,0 +1,97 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audio-handler"
+version = "0.0.1"
+authors = [
+  { name = "Ryuto Yoshida" },
+]
+description = "Backend-agnostic audio reading and writing over soundfile and torchcodec."
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=2.0",
+    "soundfile>=0.13",
+]
+
+[project.optional-dependencies]
+torchcodec = [
+    "torch>=2.8",
+    "torchcodec>=0.7",
+]
+
+[project.urls]
+Homepage = "https://github.com/ry-yoshida-dev/AudioHandler"
+"Bug Tracker" = "https://github.com/ry-yoshida-dev/AudioHandler/issues"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+audio_handler = ["py.typed"]
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+python_version = "3.12"
+untyped_calls_exclude = ["torchcodec"]
+
+# soundfile ships inline annotations without a py.typed marker.
+[[tool.mypy.overrides]]
+module = ["soundfile"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["torchcodec", "torchcodec.*"]
+implicit_reexport = true
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+reportPrivateImportUsage = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "D"]
+# Only public classes, methods, and functions need docstrings, and multi-line ones are the local style.
+ignore = ["D100", "D104", "D105", "D107", "D200", "D203", "D212", "D213"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "audio_handler.reading.options.torchcodec.TorchCodecReadOptions",
+    "audio_handler.writing.options.soundfile.SoundFileWriteOptions",
+]
