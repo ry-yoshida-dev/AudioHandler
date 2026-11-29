@@ -11,7 +11,8 @@ class AudioMetadata:
     sample_count : int
         Number of samples per channel. Exact for `soundfile`; derived from the
         stream duration for `torchcodec`, which compressed formats may report
-        inaccurately.
+        inaccurately; a reader shortens it once decoding finds the stream
+        ending earlier.
     sample_rate : int
         Samples per second per channel.
     channel_count : int

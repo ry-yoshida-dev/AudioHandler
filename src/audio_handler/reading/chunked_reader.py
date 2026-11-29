@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -23,6 +24,10 @@ class ChunkedAudioReader[BlockT](ABC):
     samples after its end, so the decoder reads strictly forward while
     iterating, even when blocks overlap. Subclasses decode sample ranges and
     restore exact positioning when a range does not continue the previous one.
+
+    When decoding reaches the end of a stream earlier than its reported
+    length, the reader shortens `metadata.sample_count` to the real end, so
+    iteration, `__len__` and `read_range` follow the samples that exist.
 
     Attributes
     ----------
@@ -125,9 +130,17 @@ class ChunkedAudioReader[BlockT](ABC):
             If the reader has been released.
         """
         self._require_open()
-        block_start = self._advance()
+        if self.is_exhausted:
+            raise StopIteration
+        block_start = self._block_starts[self._next_block_position]
+        chunk = self._require_chunk(
+            block_start, min(block_start + self.parameters.block_size, self._end_sample)
+        )
+        if self.is_exhausted:
+            # Decoding found the stream ending before this block's reported position.
+            raise StopIteration
+        self._advance()
         decoded_stop = min(block_start + self.parameters.block_size, self._end_sample)
-        chunk = self._require_chunk(block_start, decoded_stop)
         block = self._slice(
             chunk, block_start - self._chunk_start, decoded_stop - self._chunk_start
         )
@@ -187,7 +200,8 @@ class ChunkedAudioReader[BlockT](ABC):
         ValueError
             If `stop_sample` is not greater than `start_sample`.
         IndexError
-            If the range lies outside the audio.
+            If the range lies outside the audio, including past a stream end
+            that decoding finds earlier than reported.
         RuntimeError
             If the reader has been released.
         """
@@ -195,13 +209,11 @@ class ChunkedAudioReader[BlockT](ABC):
             raise ValueError(
                 f"stop_sample ({stop_sample}) must be greater than start_sample ({start_sample})"
             )
-        if start_sample < 0 or stop_sample > self._metadata.sample_count:
-            raise IndexError(
-                f"The range [{start_sample}, {stop_sample}) must lie within "
-                + f"[0, {self._metadata.sample_count})"
-            )
+        self._require_range_within_audio(start_sample, stop_sample)
         self._require_open()
-        return self._decode(start_sample, stop_sample)
+        samples = self._decode_within_stream(start_sample, stop_sample)
+        self._require_range_within_audio(start_sample, stop_sample)
+        return samples
 
     def release(self) -> None:
         """
@@ -285,12 +297,58 @@ class ChunkedAudioReader[BlockT](ABC):
             tail = self._slice(
                 chunk, start_sample - self._chunk_start, chunk_stop - self._chunk_start
             )
-            chunk = self._concatenate(tail, self._decode(chunk_stop, refill_stop))
+            chunk = self._concatenate(tail, self._decode_within_stream(chunk_stop, refill_stop))
         else:
-            chunk = self._decode(start_sample, refill_stop)
+            chunk = self._decode_within_stream(start_sample, refill_stop)
         self._chunk = chunk
         self._chunk_start = start_sample
         return chunk
+
+    def _decode_within_stream(self, start_sample: int, stop_sample: int) -> BlockT:
+        """
+        Decode ``[start_sample, stop_sample)``, shortening the audio where the stream ends early.
+
+        Parameters
+        ----------
+        start_sample : int
+            Index of the first sample, within the audio.
+        stop_sample : int
+            Exclusive index of the last sample, at most `sample_count`.
+
+        Returns
+        -------
+        BlockT
+            The decoded samples, shorter than requested only where the stream ends.
+        """
+        samples = self._decode(start_sample, stop_sample)
+        stream_stop = start_sample + self._length(samples)
+        if stream_stop < stop_sample:
+            self._metadata = replace(self._metadata, sample_count=stream_stop)
+            self._block_starts = self.parameters.block_starts(stream_stop)
+            self._end_sample = self.parameters.end_sample(stream_stop)
+        return samples
+
+    def _require_range_within_audio(self, start_sample: int, stop_sample: int) -> None:
+        """
+        Raise when a sample range does not lie within the audio.
+
+        Parameters
+        ----------
+        start_sample : int
+            Index of the first sample.
+        stop_sample : int
+            Exclusive index of the last sample.
+
+        Raises
+        ------
+        IndexError
+            If the range lies outside ``[0, sample_count)``.
+        """
+        if start_sample < 0 or stop_sample > self._metadata.sample_count:
+            raise IndexError(
+                f"The range [{start_sample}, {stop_sample}) must lie within "
+                + f"[0, {self._metadata.sample_count})"
+            )
 
     def _require_open(self) -> None:
         """
