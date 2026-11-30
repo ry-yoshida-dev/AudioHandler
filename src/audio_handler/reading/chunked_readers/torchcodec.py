@@ -1,4 +1,4 @@
-from typing import override
+from typing import Final, override
 
 import torch
 from torchcodec.decoders import AudioDecoder
@@ -8,6 +8,9 @@ from ...types import TensorAudioBlock
 from ..chunked_reader import ChunkedAudioReader
 from ..options.torchcodec import TorchCodecReadOptions
 from ..parameters import AudioReadParameters
+
+# Longer than any codec frame, so the tail decoded at opening reaches the last decoded sample.
+TAIL_SECONDS: Final[float] = 1.0
 
 
 class TorchCodecAudioReader(ChunkedAudioReader[TensorAudioBlock]):
@@ -85,11 +88,51 @@ class TorchCodecAudioReader(ChunkedAudioReader[TensorAudioBlock]):
         self._stream_begin_seconds = (
             0.0 if stream.begin_stream_seconds is None else stream.begin_stream_seconds
         )
+        reported_count = round(stream.duration_seconds * sample_rate)
         return AudioMetadata(
-            sample_count=round(stream.duration_seconds * sample_rate),
+            sample_count=self._decoded_sample_count(reported_count, sample_rate),
             sample_rate=sample_rate,
             channel_count=channel_count,
         )
+
+    def _decoded_sample_count(self, reported_count: int, sample_rate: int) -> int:
+        """
+        Bound the length the container reports by where decoding ends.
+
+        Containers may count samples the decoder drops, such as the pre-skip Ogg Opus
+        headers include, or omit padding the decoder still delivers, such as the tail of
+        the last AAC frame; the samples within both are the stream.
+
+        Parameters
+        ----------
+        reported_count : int
+            The length the container reports, at the output sample rate.
+        sample_rate : int
+            The output sample rate.
+
+        Returns
+        -------
+        int
+            The smaller of the reported length and the end of the decoded tail, or the
+            reported length when no sample plays in the tail, which leaves the stream end
+            to be found while reading.
+        """
+        if self._decoder is None:
+            raise RuntimeError("The reader has already been released")
+        tail_start = max(reported_count - round(TAIL_SECONDS * sample_rate), 0)
+        # The decoder then stands at the end, so the next range read opens a fresh one.
+        self._decoded_stop = reported_count
+        try:
+            tail = self._decoder.get_samples_played_in_range(
+                start_seconds=self._stream_begin_seconds + tail_start / sample_rate
+            )
+        except RuntimeError:
+            # No frame plays in the tail: the stream ends earlier still, which reading finds.
+            return reported_count
+        if tail.data.shape[1] == 0:
+            return reported_count
+        first_sample = round((tail.pts_seconds - self._stream_begin_seconds) * sample_rate)
+        return min(reported_count, first_sample + tail.data.shape[1])
 
     @override
     def _decode(self, start_sample: int, stop_sample: int) -> TensorAudioBlock:

@@ -9,12 +9,13 @@ from audio_handler import AudioBackend, AudioReadParameters
 from .conftest import build_factory, to_numpy
 
 NOISE_SAMPLE_RATE: int = 16000
+OPUS_SAMPLE_RATE: int = 48000
 NOISE: np.ndarray[tuple[int], np.dtype[np.float32]] = (
     np.random.default_rng(0).standard_normal(48000).astype(np.float32) * 0.2
 )
 
 
-@pytest.fixture(scope="module", params=["mp3", "ogg", "m4a"])
+@pytest.fixture(scope="module", params=["mp3", "ogg", "opus", "m4a"])
 def compressed_audio_path(
     tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRequest
 ) -> str:
@@ -31,6 +32,10 @@ def compressed_audio_path(
     if extension == "m4a":
         samples = torch.tensor(NOISE[np.newaxis].tolist(), dtype=torch.float32)
         AudioEncoder(samples, sample_rate=NOISE_SAMPLE_RATE).to_file(audio_path)
+    elif extension == "opus":
+        # Ogg Opus headers count the encoder pre-skip into the stream duration. FFmpeg decodes
+        # Opus at 48 kHz whatever the input rate, so both backends agree only at that rate.
+        soundfile.write(audio_path, NOISE, OPUS_SAMPLE_RATE, format="OGG", subtype="OPUS")
     else:
         soundfile.write(audio_path, NOISE, NOISE_SAMPLE_RATE)
     return audio_path
