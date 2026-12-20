@@ -22,7 +22,8 @@ pip install .
 ```
 
 The torchcodec backend is the optional `torchcodec` extra, and needs the system FFmpeg
-(e.g. `brew install ffmpeg` on macOS):
+(e.g. `brew install ffmpeg` on macOS). An application can make FFmpeg available at start, downloading it on
+Windows, with [FFmpegInstaller](https://github.com/ry-yoshida-dev/FFmpegInstaller) before torchcodec is imported:
 
 ```bash
 pip install '.[torchcodec]'
