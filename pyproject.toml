@@ -53,6 +53,7 @@ python_version = "3.12"
 untyped_calls_exclude = ["torchcodec"]
 
 # soundfile ships inline annotations without a py.typed marker.
+
 [[tool.mypy.overrides]]
 module = ["soundfile"]
 follow_untyped_imports = true
