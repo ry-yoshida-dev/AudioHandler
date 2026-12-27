@@ -5,10 +5,10 @@ from audio_handler import (
     AudioBackend,
     AudioReaderFactory,
     AudioReadParameters,
-    TorchCodecDependency,
+    TorchCodecReaderLoader,
     TorchCodecReadOptions,
 )
-from audio_handler.reading import torchcodec_dependency
+from audio_handler.reading import torchcodec_loader
 
 from .conftest import SAMPLE_COUNT, SAMPLE_RATE, to_numpy
 
@@ -26,15 +26,15 @@ class TestTorchCodecReader:
             assert tuple(to_numpy(next(reader)).shape) == (1, 256)
 
     def test_package_exports_reader_lazily(self) -> None:
-        assert audio_handler.TorchCodecAudioReader is TorchCodecDependency.load_reader()
+        assert audio_handler.TorchCodecAudioReader is TorchCodecReaderLoader.load_reader()
 
     def test_missing_extra_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def find_nothing(name: str) -> None:
             return None
 
-        monkeypatch.setattr(torchcodec_dependency, "find_spec", find_nothing)
+        monkeypatch.setattr(torchcodec_loader, "find_spec", find_nothing)
         with pytest.raises(ModuleNotFoundError, match=r"audio-handler\[torchcodec\]"):
-            TorchCodecDependency.load_reader()
+            TorchCodecReaderLoader.load_reader()
 
     @pytest.mark.parametrize(
         "kwargs",

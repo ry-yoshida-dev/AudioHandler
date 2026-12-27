@@ -8,7 +8,7 @@ from .chunked_readers import SoundFileAudioReader
 from .options.torchcodec import TorchCodecReadOptions
 from .parameters import AudioReadParameters
 from .reader import AudioReader
-from .torchcodec_dependency import TorchCodecDependency
+from .torchcodec_loader import TorchCodecReaderLoader
 
 
 class AudioReaderFactory[BlockT]:
@@ -111,7 +111,7 @@ class AudioReaderFactory[BlockT]:
             case AudioBackend.SOUNDFILE:
                 return cast(AudioReader[BlockT], SoundFileAudioReader(audio_path, parameters))
             case AudioBackend.TORCHCODEC:
-                reader_class = TorchCodecDependency.load_reader()
+                reader_class = TorchCodecReaderLoader.load_reader()
                 return cast(
                     AudioReader[BlockT],
                     reader_class(audio_path, parameters, self._torchcodec_options),

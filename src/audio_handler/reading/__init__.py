@@ -5,7 +5,7 @@ from .last_block_policy import LastBlockPolicy
 from .options import TorchCodecReadOptions
 from .parameters import AudioReadParameters
 from .reader import AudioReader
-from .torchcodec_dependency import TorchCodecDependency
+from .torchcodec_loader import TorchCodecReaderLoader
 
 __all__ = [
     "AudioReadParameters",
@@ -14,6 +14,6 @@ __all__ = [
     "ChunkedAudioReader",
     "LastBlockPolicy",
     "SoundFileAudioReader",
-    "TorchCodecDependency",
     "TorchCodecReadOptions",
+    "TorchCodecReaderLoader",
 ]

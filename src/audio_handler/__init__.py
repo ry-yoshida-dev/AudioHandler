@@ -11,7 +11,7 @@ from .reading import (
     ChunkedAudioReader,
     LastBlockPolicy,
     SoundFileAudioReader,
-    TorchCodecDependency,
+    TorchCodecReaderLoader,
     TorchCodecReadOptions,
 )
 from .types import AudioBlock, NumpyAudioBlock, TensorAudioBlock
@@ -48,7 +48,7 @@ def __getattr__(name: str) -> object:
         If the package has no such attribute.
     """
     if name == "TorchCodecAudioReader":
-        return TorchCodecDependency.load_reader()
+        return TorchCodecReaderLoader.load_reader()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -71,6 +71,6 @@ __all__ = [
     "SoundFileWriteOptions",
     "TensorAudioBlock",
     "TorchCodecAudioReader",
-    "TorchCodecDependency",
     "TorchCodecReadOptions",
+    "TorchCodecReaderLoader",
 ]

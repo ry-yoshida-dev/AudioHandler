@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from .chunked_readers.torchcodec import TorchCodecAudioReader
 
 
-class TorchCodecDependency:
+class TorchCodecReaderLoader:
     """
     Import point of `TorchCodecAudioReader`, which needs the optional ``torchcodec`` extra.
 
