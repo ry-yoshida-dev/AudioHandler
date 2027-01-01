@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -158,3 +160,23 @@ class TestReaderContract:
     def test_missing_file(self, backend: AudioBackend) -> None:
         with pytest.raises(FileNotFoundError):
             build_factory(backend).build("missing.wav", AudioReadParameters(block_size=10))
+
+    def test_reset_in_the_middle_reads_from_the_start_again(
+        self, sample_audio_path: str, backend: AudioBackend
+    ) -> None:
+        parameters = AudioReadParameters(
+            block_size=30, start_sample=7, decode_chunk_sample_count=40
+        )
+        with build_factory(backend).build(sample_audio_path, parameters) as reader:
+            for _ in range(5):
+                next(reader)
+            assert not reader.is_exhausted
+            reader.reset()
+            np.testing.assert_array_equal(to_numpy(next(reader)), encoded_samples(7, 37))
+
+    def test_a_file_without_audio_is_refused(self, tmp_path: Path, backend: AudioBackend) -> None:
+        path = tmp_path / "text.wav"
+        path.write_text("not audio")
+        # Both backends report the error of their library, which is a RuntimeError or ValueError.
+        with pytest.raises((RuntimeError, ValueError)):
+            build_factory(backend).build(str(path), AudioReadParameters(block_size=10))
