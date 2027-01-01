@@ -21,6 +21,10 @@ class TestAudioReadParameters:
         with pytest.raises(ValueError):
             build()
 
+    def test_blocks_can_advance_by_one_sample(self) -> None:
+        parameters = AudioReadParameters(block_size=3, hop_size=1)
+        assert list(parameters.block_starts(5)) == [0, 1, 2]
+
     def test_step_defaults_to_block_size(self) -> None:
         assert AudioReadParameters(block_size=4).step == 4
         assert AudioReadParameters(block_size=4, hop_size=3).step == 3
